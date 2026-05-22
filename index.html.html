@@ -1,0 +1,265 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+  .pw * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+  .pw { max-width: 500px; margin: 1rem auto; text-align: center; }
+  .panic-btn { width: 100%; background: #000; color: #fff; border: none; padding: 18px; font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; border-radius: 8px; cursor: pointer; text-transform: uppercase; font-family: 'Poppins', sans-serif; }
+  .panic-btn:hover { background: #222; }
+  .panel { background: #fff; border: 2px solid #000; border-radius: 12px; padding: 28px 30px; margin-top: 12px; display: none; text-align: left; }
+  .panel.visible { display: block; }
+  .breath-wrap { display: flex; flex-direction: column; align-items: center; margin-bottom: 24px; }
+  .breath-canvas-wrap { position: relative; width: 160px; height: 160px; margin: 0 auto; }
+  .breath-canvas-wrap canvas { position: absolute; top: 0; left: 0; }
+  .breath-text { position: absolute; top: 0; left: 0; width: 160px; height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; }
+  .breath-phase { font-size: 0.7rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #000; transition: color 0.3s; }
+  .breath-count { font-size: 2.4rem; font-weight: 700; color: #000; line-height: 1; transition: color 0.3s; }
+  .breath-hint { font-size: 0.72rem; color: #999; margin-top: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .next-step-btn { width: 100%; background: #f500fc; color: #fff; border: none; padding: 12px; font-size: 0.95rem; font-weight: 600; letter-spacing: 1px; border-radius: 6px; cursor: pointer; text-transform: uppercase; font-family: 'Poppins', sans-serif; transition: background 0.2s; }
+  .next-step-btn:hover { background: #000; }
+  .next-step-btn:disabled { background: #ccc; cursor: default; }
+  .progress-dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #e0e0e0; transition: background 0.3s; }
+  .dot.active { background: #f500fc; }
+  .dot.done { background: #00cc66; }
+  .step-title { font-size: 1rem; font-weight: 700; color: #f500fc; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .step-desc { font-size: 0.82rem; color: #444; margin-bottom: 14px; line-height: 1.5; }
+  .items-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .item-input { width: 100%; border: 1px solid #ccc; border-radius: 6px; padding: 10px 12px; font-size: 0.88rem; font-family: 'Poppins', sans-serif; outline: none; color: #000; transition: border-color 0.2s; }
+  .item-input:focus { border-color: #f500fc; }
+  .item-input.filled { border-color: #00cc66; background: #f4fff9; }
+  .finish-msg { text-align: center; padding: 10px 0; }
+  .finish-msg p.big { font-size: 1.1rem; font-weight: 700; color: #00cc66; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .finish-msg p.small { font-size: 0.82rem; color: #666; line-height: 1.6; }
+  .close-btn { width: 100%; background: #fff; color: #000; border: 1px solid #000; padding: 11px; font-size: 0.9rem; font-weight: 600; letter-spacing: 1px; border-radius: 6px; cursor: pointer; text-transform: uppercase; font-family: 'Poppins', sans-serif; margin-top: 14px; transition: background 0.2s; }
+  .close-btn:hover { background: #000; color: #fff; }
+</style>
+
+<div class="pw">
+  <button class="panic-btn" id="panicBtn">BOTON DE PANICO</button>
+  <div class="panel" id="panel">
+    <div class="progress-dots" id="dots"></div>
+
+    <div id="breathSection">
+      <div class="breath-wrap">
+        <div class="breath-canvas-wrap">
+          <canvas id="breathCanvas" width="160" height="160"></canvas>
+          <div class="breath-text">
+            <span class="breath-phase" id="breathPhaseText">inhala</span>
+            <span class="breath-count" id="breathCountText">4</span>
+          </div>
+        </div>
+        <div class="breath-hint">respira con el círculo</div>
+      </div>
+      <button class="next-step-btn" id="breathNext">ya respiré, continuar</button>
+    </div>
+
+    <div id="groundSection" style="display:none;">
+      <div class="step-title" id="stepTitle"></div>
+      <div class="step-desc" id="stepDesc"></div>
+      <div class="items-list" id="itemsList"></div>
+      <button class="next-step-btn" id="groundNext">continuar</button>
+    </div>
+
+    <div id="finishSection" style="display:none;">
+      <div class="finish-msg">
+        <p class="big">volviste al presente</p>
+        <p class="small">Tu cuerpo y tu mente están aquí, ahora. La ansiedad es una ola — llega, crece y se va. Ya pasaste lo más difícil.</p>
+      </div>
+      <button class="close-btn" id="closeBtn">cerrar y volver</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const steps = [
+    { sense: "5 cosas que puedes VER", icon: "👁", count: 5, placeholder: ["una pared, una ventana...","un objeto cercano...","algo con color...","algo que se mueve...","algo pequeño..."] },
+    { sense: "4 cosas que puedes TOCAR", icon: "✋", count: 4, placeholder: ["tu ropa, una silla...","la textura del piso...","algo frío o caliente...","algo suave o rugoso..."] },
+    { sense: "3 cosas que puedes ESCUCHAR", icon: "👂", count: 3, placeholder: ["un sonido lejano...","tu respiración...","algo en el ambiente..."] },
+    { sense: "2 cosas que puedes OLER", icon: "👃", count: 2, placeholder: ["el aire, tu ropa...","algo cerca de ti..."] },
+    { sense: "1 cosa que puedes SABOREAR", icon: "👅", count: 1, placeholder: ["el sabor en tu boca ahora mismo..."] }
+  ];
+
+  const phases = [
+    { name: "inhala", duration: 4, dir: 1 },
+    { name: "sostén", duration: 4, dir: 0 },
+    { name: "exhala", duration: 4, dir: -1 }
+  ];
+
+  const canvas = document.getElementById('breathCanvas');
+  const ctx = canvas.getContext('2d');
+  const cx = 80, cy = 80;
+  const minR = 30, maxR = 65;
+
+  let animFrame = null;
+  let breathInterval = null;
+  let phaseIdx = 0;
+  let phaseCount = 4;
+  let currentRadius = minR;
+  let targetRadius = maxR;
+  let animStart = null;
+  let phaseDuration = 4000;
+  let currentStep = 0;
+
+  const breathPhaseText = document.getElementById('breathPhaseText');
+  const breathCountText = document.getElementById('breathCountText');
+
+  function getColor(idx) {
+    if (idx === 0) return '#f500fc';
+    if (idx === 1) return '#f500fc';
+    return '#000000';
+  }
+
+  function drawCircle(r, color) {
+    ctx.clearRect(0, 0, 160, 160);
+    const rings = 3;
+    for (let i = rings; i >= 1; i--) {
+      const alpha = 0.06 * i;
+      const extraR = r + (rings - i + 1) * 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, extraR, 0, Math.PI * 2);
+      ctx.fillStyle = color === '#f500fc'
+        ? `rgba(245,0,252,${alpha})`
+        : `rgba(0,0,0,${alpha})`;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    breathPhaseText.style.color = color;
+    breathCountText.style.color = color;
+  }
+
+  function animateBreath(timestamp) {
+    if (!animStart) animStart = timestamp;
+    const elapsed = timestamp - animStart;
+    const progress = Math.min(elapsed / phaseDuration, 1);
+
+    const eased = progress < 0.5
+      ? 2 * progress * progress
+      : -1 + (4 - 2 * progress) * progress;
+
+    const phase = phases[phaseIdx];
+    let r;
+    if (phase.dir === 1) r = minR + (maxR - minR) * eased;
+    else if (phase.dir === -1) r = maxR - (maxR - minR) * eased;
+    else r = maxR;
+
+    drawCircle(r, getColor(phaseIdx));
+    currentRadius = r;
+    animFrame = requestAnimationFrame(animateBreath);
+  }
+
+  function startPhase(idx) {
+    phaseIdx = idx;
+    phaseCount = phases[idx].duration;
+    animStart = null;
+    breathPhaseText.innerText = phases[idx].name;
+    breathCountText.innerText = phaseCount;
+    cancelAnimationFrame(animFrame);
+    animFrame = requestAnimationFrame(animateBreath);
+  }
+
+  function startBreath() {
+    clearInterval(breathInterval);
+    startPhase(0);
+    breathInterval = setInterval(() => {
+      phaseCount--;
+      breathCountText.innerText = phaseCount <= 0 ? '' : phaseCount;
+      if (phaseCount <= 0) {
+        const next = (phaseIdx + 1) % phases.length;
+        startPhase(next);
+      }
+    }, 1000);
+  }
+
+  function stopBreath() {
+    clearInterval(breathInterval);
+    cancelAnimationFrame(animFrame);
+    ctx.clearRect(0, 0, 160, 160);
+  }
+
+  function buildDots() {
+    const dotsEl = document.getElementById('dots');
+    dotsEl.innerHTML = '';
+    for (let i = 0; i < steps.length + 1; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i === 0 ? ' active' : '');
+      d.id = 'dot' + i;
+      dotsEl.appendChild(d);
+    }
+  }
+
+  function updateDots(active) {
+    for (let i = 0; i < steps.length + 1; i++) {
+      const d = document.getElementById('dot' + i);
+      if (!d) continue;
+      d.className = 'dot';
+      if (i < active) d.classList.add('done');
+      else if (i === active) d.classList.add('active');
+    }
+  }
+
+  function loadStep(idx) {
+    const s = steps[idx];
+    document.getElementById('stepTitle').innerText = s.icon + ' ' + s.sense;
+    document.getElementById('stepDesc').innerText = 'Escribe cada una y tómate un momento para realmente notarla.';
+    const list = document.getElementById('itemsList');
+    list.innerHTML = '';
+    for (let i = 0; i < s.count; i++) {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'item-input';
+      inp.placeholder = s.placeholder[i] || '...';
+      inp.addEventListener('input', () => {
+        inp.classList.toggle('filled', inp.value.trim().length > 0);
+        const all = list.querySelectorAll('.item-input');
+        document.getElementById('groundNext').disabled = !Array.from(all).every(x => x.value.trim().length > 0);
+      });
+      list.appendChild(inp);
+    }
+    document.getElementById('groundNext').disabled = true;
+  }
+
+  document.getElementById('panicBtn').addEventListener('click', () => {
+    document.getElementById('panel').classList.add('visible');
+    document.getElementById('panicBtn').style.display = 'none';
+    buildDots();
+    currentStep = 0;
+    document.getElementById('breathSection').style.display = 'block';
+    document.getElementById('groundSection').style.display = 'none';
+    document.getElementById('finishSection').style.display = 'none';
+    startBreath();
+  });
+
+  document.getElementById('breathNext').addEventListener('click', () => {
+    stopBreath();
+    document.getElementById('breathSection').style.display = 'none';
+    document.getElementById('groundSection').style.display = 'block';
+    currentStep = 0;
+    updateDots(1);
+    loadStep(0);
+  });
+
+  document.getElementById('groundNext').addEventListener('click', () => {
+    currentStep++;
+    if (currentStep < steps.length) {
+      updateDots(currentStep + 1);
+      loadStep(currentStep);
+    } else {
+      document.getElementById('groundSection').style.display = 'none';
+      document.getElementById('finishSection').style.display = 'block';
+      updateDots(steps.length + 1);
+    }
+  });
+
+  document.getElementById('closeBtn').addEventListener('click', () => {
+    document.getElementById('panel').classList.remove('visible');
+    document.getElementById('panicBtn').style.display = 'block';
+    document.getElementById('breathSection').style.display = 'block';
+    document.getElementById('groundSection').style.display = 'none';
+    document.getElementById('finishSection').style.display = 'none';
+    stopBreath();
+  });
+</script>
